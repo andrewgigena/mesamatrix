@@ -403,27 +403,28 @@ class ApiSubController
         }
 
         $rows = [];
-        $index = 1;
+        $rankedIndex = 0;
         $rank = 1;
-        $prevNumExtsDone = -1;
+        $prevScore = null;
         foreach ($this->leaderboard->getDriversSortedByExtsDone($this->api) as $driverName => $driverScore) {
-            $numExtsDone = $driverScore->getNumExtensionsDone();
-            $sameRank = $prevNumExtsDone === $numExtsDone;
-            if (!$sameRank) {
-                $rank = $index;
+            $score = $driverScore->getScore();
+            if ((string) $driverName !== 'mesa') {
+                $rankedIndex++;
+                $sameRank = $prevScore !== null && abs($score - $prevScore) <= 1e-12;
+                if (!$sameRank) {
+                    $rank = $rankedIndex;
+                }
+                $prevScore = $score;
             }
 
             $rows[] = [
-                'rank' => $rank,
+                'rank' => (string) $driverName === 'mesa' ? 0 : $rank,
                 'driver' => (string) $driverName,
-                'pct_score' => sprintf("%.1f%%", $driverScore->getScore() * 100),
-                'num_exts_done' => $numExtsDone,
+                'pct_score' => sprintf("%.1f%%", $score * 100),
+                'num_exts_done' => $driverScore->getNumExtensionsDone(),
                 'num_exts_total' => $driverScore->getNumExtensions(),
                 'api_version' => $driverScore->getApiVersion() ?? 'N/A',
             ];
-
-            $prevNumExtsDone = $numExtsDone;
-            $index++;
         }
 
         return [

@@ -196,8 +196,14 @@ class Leaderboard
             $sortedDriversScores[$driverName]->setApiVersion($this->getDriverApiVersion($api, $driverName));
         }
 
-        // Sort by number of extensions and then by API version.
+        // Sort by coverage (after excluding N/A codecs), then done count and version.
         uasort($sortedDriversScores, function ($a, $b) {
+            $scoreA = $a->getScore();
+            $scoreB = $b->getScore();
+            if (abs($scoreA - $scoreB) > 1e-12) {
+                return $scoreB <=> $scoreA;
+            }
+
             $diff = $b->getNumExtensionsDone() - $a->getNumExtensionsDone();
             if ($diff === 0 && $this->useVersions) {
                 $versionDiff = $b->getApiVersion() - $a->getApiVersion();
