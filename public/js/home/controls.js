@@ -29,8 +29,7 @@
     ordered.forEach(d => {
       if (d.id === 'mesa') return;
       const active = selected.includes(d.id);
-      const colorKey = String(d.vendor).toLowerCase().replace(/[\[\]]/g, '');
-      const color = VENDOR_COLOR_MAP[colorKey] || VENDOR_COLOR_MAP['default'];
+      const color = driverColor(d);
       const btn = document.createElement('button');
       btn.type = 'button';
       if (active) {

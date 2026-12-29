@@ -295,6 +295,7 @@ class ApiSubController
         $extension['tasks']['mesa'] = $extTask;
 
         $xmlSupportedDrivers = ExtensionNode::getSupportedDrivers($xmlExt);
+        $xmlUnsupportedDrivers = ExtensionNode::getUnsupportedDrivers($xmlExt);
         foreach ($vendors->vendor as $vendor) {
             foreach ($vendor->drivers->driver as $driver) {
                 $driverName = (string) $driver['name'];
@@ -309,6 +310,8 @@ class ApiSubController
                     if (isset($xmlSupportedDriver['hint'])) {
                         $extTask['hint'] = (string) $xmlSupportedDriver['hint'];
                     }
+                } elseif (isset($xmlUnsupportedDrivers[$driverName])) {
+                    $extTask['class'] = 'isNotApplicable';
                 } else {
                     $extTask['class'] = 'isNotStarted';
                 }
@@ -415,6 +418,7 @@ class ApiSubController
                 'driver' => (string) $driverName,
                 'pct_score' => sprintf("%.1f%%", $driverScore->getScore() * 100),
                 'num_exts_done' => $numExtsDone,
+                'num_exts_total' => $driverScore->getNumExtensions(),
                 'api_version' => $driverScore->getApiVersion() ?? 'N/A',
             ];
 

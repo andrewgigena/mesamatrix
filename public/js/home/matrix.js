@@ -19,7 +19,7 @@
 
 "use strict";
 
-  const CELL_STATUS_COLORS = { 'isDone': '#A7E969', 'isInProgress': '#E99D4A', 'isNotStarted': '#D55E4F' };
+  const CELL_STATUS_COLORS = { 'isDone': '#A7E969', 'isInProgress': '#E99D4A', 'isNotStarted': '#D55E4F', 'isNotApplicable': '#D4D4D8' };
 
   function renderMatrix(api) {
     const container = document.getElementById('matrix-sections');
@@ -91,7 +91,19 @@
       document.body.appendChild(mDrv);
       const drvW = Math.ceil(mDrv.getBoundingClientRect().width);
       document.body.removeChild(mDrv);
-      driverColWidth = Math.max(dateW, drvW) + 18;
+      let naW = 0;
+      if (state.api === 'vaapi') {
+        const mNa = document.createElement('span');
+        mNa.style.font = '400 11px "IBM Plex Mono", monospace';
+        mNa.style.visibility = 'hidden';
+        mNa.style.position = 'absolute';
+        mNa.style.whiteSpace = 'nowrap';
+        mNa.textContent = 'Not applicable';
+        document.body.appendChild(mNa);
+        naW = Math.ceil(mNa.getBoundingClientRect().width);
+        document.body.removeChild(mNa);
+      }
+      driverColWidth = Math.max(dateW, drvW, naW) + 18;
       WIDTH_CACHE.driver[driverCacheKey] = driverColWidth;
     }
 
@@ -112,7 +124,7 @@
           <h3 class="font-sans text-sub-title text-ink">${esc(group.title)}</h3>
           ${group.note ? `<span class="font-sans text-ui-xs text-ink-muted">${esc(group.note)}</span>` : ''}
         </div>
-        <span class="mm-count font-mono text-code-xs text-ink-muted tabular-nums">${group.extensions.length} extensions</span>
+        <span class="mm-count font-mono text-code-xs text-ink-muted tabular-nums">${group.extensions.length} ${apiItemWord(state.api)}</span>
       `;
 
 
@@ -122,7 +134,7 @@
       const tableWrap = document.createElement('div');
       tableWrap.className = 'matrix-scroll w-full';
       if (filtered.length === 0) {
-        tableWrap.innerHTML = `<p class="p-4 font-sans text-prose-sm text-ink-muted">No extensions match the current filters.</p>`;
+        tableWrap.innerHTML = `<p class="p-4 font-sans text-prose-sm text-ink-muted">No ${apiItemWord(state.api)} match the current filters.</p>`;
       } else {
         // Vendor groups (consecutive drivers sharing a vendor).
         const vendorGroups = [];
@@ -135,28 +147,35 @@
           }
         });
         const vendorHeaderRow = vendorGroups.map(g => {
-          const c = VENDOR_COLOR_MAP[g.vendorClass] || VENDOR_COLOR_MAP['default'];
           const display = String(g.vendor);
           const isPlatform = (display.toLowerCase() === 'platform');
           const extraStyle = isPlatform ? 'font-weight:700;' : '';
-          return `<th scope="col" colspan="${g.count}" class="px-2.5 py-1 font-sans text-ui-xs text-ink-muted text-center border-l border-rule bg-subtle" style="border-bottom:6px solid ${c};${extraStyle}">${esc(display)}</th>`;
+          return `<th scope="col" colspan="${g.count}" class="px-2.5 py-1 font-sans text-ui-xs text-ink-muted text-center border-l border-rule bg-subtle" style="${extraStyle}">${esc(display)}</th>`;
         }).join('');
-        const cols = activeDrivers.map(d => `
-          <th scope="col" data-driver="${esc(d.id)}" class="px-2.5 py-2 font-mono text-code-xs text-ink-muted text-center whitespace-nowrap border-l border-rule bg-subtle min-w-[4.1em]" style="width:${driverColWidth}px;min-width:${driverColWidth}px;border-top:2px solid ${driverColor(d)}">${esc(d.id)}</th>
-        `).join('');
+        const cols = activeDrivers.map(d => {
+          const color = driverColor(d);
+          return `
+          <th scope="col" data-driver="${esc(d.id)}" class="px-2.5 py-2 font-mono text-code-xs text-ink-muted text-center whitespace-nowrap border-l border-rule bg-subtle min-w-[4.1em]" style="width:${driverColWidth}px;min-width:${driverColWidth}px;border-bottom:6px solid ${color}">${esc(d.id)}</th>
+        `;
+        }).join('');
 
         // Score row(s). For 1.x with folded optional block: separate baseline/optional score rows.
         const hasOptionalBlockGroup = !!group.hasOptionalBlock;
         const isAllOptionalGroup = !!group.isOptionalGroup;
-        const scoreLabel = hasOptionalBlockGroup ? 'Extensions (baseline)' : (isAllOptionalGroup ? 'Extensions (optional)' : 'Extensions');
+        const itemLabel = apiItemLabel(state.api);
+        const scoreLabel = hasOptionalBlockGroup ? `${itemLabel} (baseline)` : (isAllOptionalGroup ? `${itemLabel} (optional)` : itemLabel);
         const mkScoreRow = (label, scores, extraClass = '') => {
           const cells = activeDrivers.map(d => {
+            const allNa = group.extensions.length > 0 &&
+              group.extensions.every(ext => (ext.classes && ext.classes[d.id]) === 'isNotApplicable');
             const score = (scores && scores[d.id]) ? scores[d.id] : 0;
-            const pct = (score * 100).toFixed(1) + '%';
+            const pct = allNa ? 'Not applicable' : (score * 100).toFixed(1) + '%';
             let scoreCls = 'text-ink-muted';
-            if (score === 1.0) scoreCls = 'text-green-700 dark:text-green-400';
-            else if (score >= 0.75) scoreCls = 'text-amber-700 dark:text-amber-400';
-            else scoreCls = 'text-red-700 dark:text-red-400';
+            if (!allNa) {
+              if (score === 1.0) scoreCls = 'text-green-700 dark:text-green-400';
+              else if (score >= 0.75) scoreCls = 'text-amber-700 dark:text-amber-400';
+              else scoreCls = 'text-red-700 dark:text-red-400';
+            }
             return `<td data-driver="${esc(d.id)}" class="bg-subtle px-2 py-1.5 text-center whitespace-nowrap border-l border-rule font-mono text-code-xs tabular-nums ${scoreCls}" style="width:${driverColWidth}px;min-width:${driverColWidth}px;font-weight:600">${pct}</td>`;
           });
           return `<tr class="bg-subtle mm-score-row ${extraClass}"><td class="bg-subtle px-3 py-1.5 font-sans text-ui-xs text-ink-muted border-r border-rule">${label}</td>${cells.join('')}</tr>`;
@@ -164,9 +183,9 @@
         const baseScores = (group.scores && Object.keys(group.scores).length) ? group.scores : (() => {
           const s = {};
           activeDrivers.forEach(d => {
-            const total = group.extensions.length;
-            const done = group.extensions.filter(ext => (ext.classes && ext.classes[d.id]) === 'isDone').length;
-            s[d.id] = total ? (done / total) : 0;
+            const applicable = group.extensions.filter(ext => (ext.classes && ext.classes[d.id]) !== 'isNotApplicable');
+            const done = applicable.filter(ext => (ext.classes && ext.classes[d.id]) === 'isDone').length;
+            s[d.id] = applicable.length ? (done / applicable.length) : null;
           });
           return s;
         })();
@@ -185,7 +204,7 @@
             const done = scoreExts.filter(ext => (ext.classes && ext.classes[d.id]) === 'isDone').length;
             optScores[d.id] = total ? (done / total) : 0;
           });
-          optionalScoreTr = mkScoreRow('Extensions (optional)', optScores, 'mm-score-optional');
+          optionalScoreTr = mkScoreRow(`${itemLabel} (optional)`, optScores, 'mm-score-optional');
         }
 
         const rows = filtered.map((ext, idx) => {
@@ -203,6 +222,9 @@
             const footnoteCls = hint ? 'footnote' : '';
             const cellCls = ' mm-cell' + (hint ? ' cursor-help' : '');
             const dataAttrs = ` data-driver="${esc(d.id)}" data-date="${esc(date || '')}" data-timestamp="${esc(ts !== null ? String(ts) : '')}" data-status="${esc(cls)}"${hint ? ` data-hint="${esc(hint)}"` : ''}`;
+            if (cls === 'isNotApplicable') {
+              return `<td class="px-2 py-1.5 text-center whitespace-nowrap border-l border-rule font-mono text-code-xs text-ink-muted ${cls}${cellCls}"${dataAttrs} style="width:${driverColWidth}px;min-width:${driverColWidth}px;height:1.3em;background-color:${bg};color:#3F3F46;">Not applicable</td>`;
+            }
             if (date) {
               const span = (ts !== null) ? `<span data-timestamp="${ts}">${date}</span>` : date;
               return `<td class="px-2 py-1.5 text-center whitespace-nowrap border-l border-rule font-mono text-code-sm tabular-nums ${cls} ${footnoteCls}${cellCls}"${dataAttrs} style="width:${driverColWidth}px;min-width:${driverColWidth}px;height:1.3em;${bgStyle}${textStyle}">${span}</td>`;
@@ -242,7 +264,7 @@
               ${scoreTr}
               ${rows}
               <tr class="mm-empty-row" style="display:none">
-                <td colspan="${activeDrivers.length + 1}" class="p-4 font-sans text-prose-sm text-ink-muted">No extensions match the current filters.</td>
+                <td colspan="${activeDrivers.length + 1}" class="p-4 font-sans text-prose-sm text-ink-muted">No ${apiItemWord(state.api)} match the current filters.</td>
               </tr>
             </tbody>
           </table>
@@ -253,7 +275,7 @@
     });
     const noResults = document.createElement('div');
     noResults.className = 'mm-no-results hidden p-6 bg-sheet border border-rule rounded-sm text-center font-sans text-prose-sm text-ink-muted';
-    noResults.textContent = 'No extensions match the current filters.';
+    noResults.textContent = 'No ' + apiItemWord(state.api) + ' match the current filters.';
     frag.appendChild(noResults);
     container.appendChild(frag);
     container.querySelectorAll('.matrix-scroll').forEach(function (wrap) {
@@ -326,7 +348,7 @@
       const emptyRow = sec.querySelector('.mm-empty-row');
       if (emptyRow) emptyRow.style.display = visibleCount > 0 ? 'none' : '';
       const countEl = sec.querySelector('.mm-count');
-      if (countEl) countEl.textContent = visibleCount + (visibleCount === 1 ? ' extension' : ' extensions');
+      if (countEl) countEl.textContent = visibleCount + ' ' + apiItemWord(state.api, visibleCount !== 1);
       // When browsing all versions, hide groups with no matches.
       if (state.versionGroup === 'all' && visibleCount === 0) sec.style.display = 'none';
     });

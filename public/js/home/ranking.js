@@ -42,7 +42,10 @@
     hidePopover(true);
 
     const body = document.getElementById('ranking-body');
-
+    const showVersion = !!api.showVersion;
+    const versionHeader = showVersion
+      ? '<th scope="col" class="hidden lg:table-cell px-3 py-2 font-sans text-ui-xs text-ink-muted text-right">Version</th>'
+      : '';
 
     body.innerHTML = `
       <div class="bg-sheet border border-rule rounded-sm overflow-x-auto">
@@ -53,7 +56,7 @@
               <th scope="col" class="hidden sm:table-cell px-3 py-2 font-sans text-ui-xs text-ink-muted">Vendor</th>
               <th scope="col" class="px-3 py-2 font-sans text-ui-xs text-ink-muted w-full">Driver</th>
               <th scope="col" class="px-3 py-2 font-sans text-ui-xs text-ink-muted text-right whitespace-nowrap">Coverage</th>
-              <th scope="col" class="hidden lg:table-cell px-3 py-2 font-sans text-ui-xs text-ink-muted text-right">Version</th>
+              ${versionHeader}
               <th scope="col" class="px-2 py-2 w-8"></th>
             </tr>
           </thead>
@@ -63,13 +66,16 @@
               const rankedDrivers = api.drivers.filter(d => d.id !== 'mesa');
               const rowHtml = (d, rank) => {
                 const vStyle = vendorFontStyle(d.vendor);
+                const versionCell = showVersion
+                  ? `<td class="hidden lg:table-cell px-3 py-1.5 font-mono text-code-xs text-ink text-right tabular-nums">${esc(d.version)}</td>`
+                  : '';
                 return `
                 <tr class="mm-rank-row hover:bg-subtle cursor-pointer${rank === null ? ' bg-subtle' : ''}" data-driver="${esc(d.id)}">
                   <td class="hidden md:table-cell px-3 py-1.5 font-mono text-code-xs text-ink-muted tabular-nums">${rank === null ? '' : rank}</td>
                   <td class="hidden sm:table-cell px-3 py-1.5 font-sans text-prose-sm text-ink-muted" style="${vStyle}">${esc(d.vendor)}</td>
                   <td class="px-3 py-1.5 font-mono text-code-sm text-ink font-medium w-full"><span class="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style="background:${driverColor(d)}"></span>${esc(d.id)}</td>
-                  <td class="px-3 py-1.5 font-mono text-code-xs text-ink text-right tabular-nums whitespace-nowrap"><span class="text-done-ink font-medium">${esc(d.pct)}</span> <span class="text-ink-muted">(${d.count} / ${api.totalExtensions})</span></td>
-                  <td class="hidden lg:table-cell px-3 py-1.5 font-mono text-code-xs text-ink text-right tabular-nums">${esc(d.version)}</td>
+                  <td class="px-3 py-1.5 font-mono text-code-xs text-ink text-right tabular-nums whitespace-nowrap"><span class="text-done-ink font-medium">${esc(d.pct)}</span> <span class="text-ink-muted">(${d.count} / ${d.total ?? api.totalExtensions})</span></td>
+                  ${versionCell}
                   <td class="px-2 py-1.5 text-ink-muted text-right"><span class="material-symbols-outlined text-[16px] align-middle" aria-hidden="true">expand_more</span></td>
                 </tr>`;
               };

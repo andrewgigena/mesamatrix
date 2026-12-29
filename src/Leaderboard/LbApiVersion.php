@@ -80,11 +80,11 @@ class LbApiVersion
      * @param string $driverName Name of the driver.
      * @param int $numExtsDone Number of extensions done.
      */
-    public function addDriver(string $driverName, int $numExtsDone): void
+    public function addDriver(string $driverName, int $numExtsDone, ?int $numExts = null): void
     {
         $this->driverScores[$driverName] = new LbDriverScore(
             $numExtsDone,
-            $this->getNumExts(),
+            $numExts ?? $this->getNumExts(),
             $this->getVersion()
         );
     }

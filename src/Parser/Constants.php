@@ -134,6 +134,48 @@ abstract class Constants
         '[Translation]' => [ 'zink' ],
     ];
 
+    // EGL.
+    public const string EGL_NAME = 'EGL extensions';
+
+    /** @var string[] */
+    public const array EGL_ALL_DRIVERS = [
+        'x11',
+        'wayland',
+        'drm',
+        'android',
+        'device',
+        'surfaceless',
+        'haiku',
+    ];
+
+    /** @var array<string, string[]> */
+    public const array EGL_ALL_DRIVERS_VENDORS = [
+        'Backends' => [ 'x11', 'wayland', 'drm', 'android', 'device', 'surfaceless', 'haiku' ],
+    ];
+
+    // VA-API.
+    public const string VAAPI_NAME = 'VA-API codec support';
+    public const string VAAPI_DECODE_NAME = 'VA-API codec support (decode)';
+    public const string VAAPI_ENCODE_NAME = 'VA-API codec support (encode)';
+
+    /** @var string[] */
+    public const array VAAPI_ALL_DRIVERS = [
+        'd3d12',
+        'nv50',
+        'nvc0',
+        'r600',
+        'radeonsi',
+        'virgl',
+        'zink',
+    ];
+
+    /** @var array<string, string[]> */
+    public const array VAAPI_ALL_DRIVERS_VENDORS = [
+        'AMD'           => [ 'r600', 'radeonsi' ],
+        'Nvidia'        => [ 'nv50', 'nvc0' ],
+        '[Translation]' => [ 'd3d12', 'virgl', 'zink' ],
+    ];
+
     // Hints enabling for all drivers.
     // 0: regexp
     // 1: use hint?

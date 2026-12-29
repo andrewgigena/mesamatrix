@@ -71,6 +71,8 @@ class Parser
         $reGlVersion = "/^(GL(ES)?) ?([[:digit:]]+\.[[:digit:]]+), (GLSL( ES)?) ([[:digit:]]+\.[[:digit:]]+)/";
         $reVkVersion = "/^Vulkan ([[:digit:]]+\.[[:digit:]]+)/";
         $reRusticlOpenClVersion = "/^Rusticl OpenCL ([[:digit:]]+\.[[:digit:]]+)/";
+        $reEglSection = "/^EGL extensions[ ]+Status/";
+        $reVaapiSection = "/^VA-API codec support \((decode|encode)\)[ ]+Status/";
 
         // Skip header lines.
         $line = fgets($handle);
@@ -146,6 +148,21 @@ class Parser
                         $apiVersion = new ApiVersion($openClName, null, null, null, $matrix->getHints());
                         $matrix->addApiVersion($apiVersion);
                     }
+                } elseif (preg_match($reEglSection, $line) === 1) {
+                    $apiVersion = $matrix->getApiVersionByName(Constants::EGL_NAME, null);
+                    if (!$apiVersion) {
+                        $apiVersion = new ApiVersion(Constants::EGL_NAME, null, null, null, $matrix->getHints());
+                        $matrix->addApiVersion($apiVersion);
+                    }
+                } elseif (preg_match($reVaapiSection, $line, $matches) === 1) {
+                    $vaapiName = $matches[1] === 'decode'
+                        ? Constants::VAAPI_DECODE_NAME
+                        : Constants::VAAPI_ENCODE_NAME;
+                    $apiVersion = $matrix->getApiVersionByName($vaapiName, null);
+                    if (!$apiVersion) {
+                        $apiVersion = new ApiVersion($vaapiName, null, null, null, $matrix->getHints());
+                        $matrix->addApiVersion($apiVersion);
+                    }
                 } else {
                     //print("Unrecognized line: ".$line);
                     $line = fgets($handle);
@@ -184,15 +201,19 @@ class Parser
      * @param resource $handle The file handle.
      * @param string[] $allSupportedDrivers Drivers that already support all the extension in the section.
      *
-     * @return string The next line unparsed.
+     * @return string|false The next line unparsed, or false at end of file.
      */
     private function parseSection(
         ApiVersion $apiVersion,
         Matrix $matrix,
         $handle,
         array $allSupportedDrivers = array()
-    ): string {
+    ): string|false {
         $line = $this->skipEmptyLines(fgets($handle), $handle);
+        // Skip table separators of sections that repeat the table header.
+        while ($line !== false && preg_match("/^-{5,} -{5,}\s*$/", $line) === 1) {
+            $line = $this->skipEmptyLines(fgets($handle), $handle);
+        }
 
         // Verify the line is indented.
         if (preg_match("/^  [^ ]/", $line) === 0) {
@@ -225,6 +246,20 @@ class Parser
                 if ($isSubExt) {
                     // Merge with parent extension supported drivers.
                     $this->mergeDrivers($supportedDrivers, $parentDrivers);
+                }
+
+                // Extract the explicit n/a driver list, if any.
+                $unsupportedRaw = array();
+                if (isset($matches[4])) {
+                    $hintPart = $matches[4];
+                    if (preg_match('/^(.*?);\s*n\/a:\s*(.+)$/i', $hintPart, $naMatches) === 1) {
+                        $hintPart = trim($naMatches[1]);
+                        $unsupportedRaw = array_map('trim', explode(',', $naMatches[2]));
+                    } elseif (preg_match('/^n\/a:\s*(.+)$/i', $hintPart, $naMatches) === 1) {
+                        $hintPart = '';
+                        $unsupportedRaw = array_map('trim', explode(',', $naMatches[1]));
+                    }
+                    $matches[4] = $hintPart;
                 }
 
                 // Get the status and eventual hint.
@@ -286,11 +321,23 @@ class Parser
 
                     // Add the extension.
                     $newExtension = new Extension($matches[1], $status, $hint, $matrix->getHints(), $supportedDrivers, $this->apiDrivers);
+                    foreach ($unsupportedRaw as $unsupportedDriver) {
+                        $driverName = $this->getDriverName($unsupportedDriver);
+                        if ($driverName !== null) {
+                            $newExtension->addUnsupportedDriver($driverName);
+                        }
+                    }
                     $apiVersion->addExtension($newExtension);
                     $lastExt = $newExtension;
                 } else {
                     // Add the sub-extension.
                     $newSubExtension = new Extension($matches[1], $status, $hint, $matrix->getHints(), $supportedDrivers, $this->apiDrivers);
+                    foreach ($unsupportedRaw as $unsupportedDriver) {
+                        $driverName = $this->getDriverName($unsupportedDriver);
+                        if ($driverName !== null) {
+                            $newSubExtension->addUnsupportedDriver($driverName);
+                        }
+                    }
                     $lastExt->addSubExtension($newSubExtension);
                 }
             }
@@ -416,16 +463,19 @@ class Parser
 
         // Find drivers considering the hint as a list of drivers.
         $drivers = array();
+        $unknownHints = array();
         $hintsList = explode(", ", $hintStr);
         foreach ($hintsList as $hintItem) {
             if ($this->isInDriversArray($hintItem)) {
                 $drivers[] = $hintItem;
             } else {
                 // Is the hint saying it depends on something else?
+                $matchedDependency = false;
                 foreach (Constants::RE_DEP_DRIVERS_HINTS as $reDepDriversHint) {
                     $re = $reDepDriversHint[0];
                     $setHint = $reDepDriversHint[1];
                     if (preg_match($re, $hintItem) === 1) {
+                        $matchedDependency = true;
                         // @phpstan-ignore if.alwaysTrue (could be false one day)
                         if ($setHint) {
                             if ($useHint !== null) {
@@ -436,7 +486,15 @@ class Parser
                         }
                     }
                 }
+
+                if (!$matchedDependency) {
+                    $unknownHints[] = $hintItem;
+                }
             }
+        }
+
+        if ($useHint === null && !empty($unknownHints)) {
+            $useHint = implode(", ", $unknownHints);
         }
 
         return !empty($drivers) ? $drivers : null;

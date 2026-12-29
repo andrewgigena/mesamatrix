@@ -86,4 +86,70 @@ final class ParserTest extends TestCase
         $api = $matrix->getApiVersionByName(Constants::GL_OR_ES_EXTRA_NAME, null);
         $this->assertInstanceOf('Mesamatrix\Parser\ApiVersion', $api);
     }
+
+    public function testParsesEglAndVaapiSections(): void
+    {
+        $header = "Feature                                                 Status\n";
+        $separator = "------------------------------------------------------- ------------------------\n";
+        $content = $header . $separator . "\n"
+            . "EGL extensions                                          Status\n"
+            . $separator . "\n"
+            . "  EGL_ANDROID_framebuffer_target                        DONE (android)\n"
+            . "  EGL_EXT_surface_CTA861_3_metadata                     not started\n\n"
+            . "VA-API codec support (decode)                           Status\n"
+            . $separator . "\n"
+            . "  H.264 high                                            DONE (d3d12, radeonsi/VCE/VCN; n/a: nv50)\n\n"
+            . "VA-API codec support (encode)                           Status\n"
+            . $separator . "\n"
+            . "  AV1 profile0                                          DONE (d3d12, radeonsi)\n"
+            . "  AV1 profile2                                          not started (n/a: nv50, r600)\n";
+
+        $matrix = (new Parser())->parseContent($content);
+
+        $egl = $matrix->getApiVersionByName(Constants::EGL_NAME, null);
+        $this->assertInstanceOf('Mesamatrix\Parser\ApiVersion', $egl);
+        $this->assertSame(2, $egl->getNumExtensions());
+
+        $eglExt = $egl->getExtensionByName('EGL_ANDROID_framebuffer_target');
+        $this->assertNotNull($eglExt);
+        $this->assertSame(Constants::STATUS_DONE, $eglExt->getStatus());
+        $this->assertNull($eglExt->getHint());
+        $drivers = array_map(fn ($d) => $d->getName(), $eglExt->getSupportedDrivers());
+        $this->assertSame(['android'], $drivers);
+
+        $notStarted = $egl->getExtensionByName('EGL_EXT_surface_CTA861_3_metadata');
+        $this->assertNotNull($notStarted);
+        $this->assertSame(Constants::STATUS_NOT_STARTED, $notStarted->getStatus());
+
+        $decodeApi = $matrix->getApiVersionByName(Constants::VAAPI_DECODE_NAME, null);
+        $this->assertInstanceOf('Mesamatrix\Parser\ApiVersion', $decodeApi);
+        $this->assertSame(1, $decodeApi->getNumExtensions());
+        $this->assertSame(Constants::VAAPI_ALL_DRIVERS, $decodeApi->getAllApiDrivers());
+
+        $decode = $decodeApi->getExtensionByName('H.264 high');
+        $this->assertNotNull($decode);
+        $this->assertSame(Constants::STATUS_DONE, $decode->getStatus());
+        $drivers = array_map(fn ($d) => $d->getName(), $decode->getSupportedDrivers());
+        $this->assertSame(['d3d12', 'radeonsi'], $drivers);
+        $radeonsi = $decode->getSupportedDriverByName('radeonsi');
+        $this->assertNotNull($radeonsi);
+        $this->assertSame('VCE/VCN', $radeonsi->getHint());
+        $this->assertSame(['nv50'], $decode->getUnsupportedDrivers());
+
+        $encodeApi = $matrix->getApiVersionByName(Constants::VAAPI_ENCODE_NAME, null);
+        $this->assertInstanceOf('Mesamatrix\Parser\ApiVersion', $encodeApi);
+        $this->assertSame(2, $encodeApi->getNumExtensions());
+
+        $encode = $encodeApi->getExtensionByName('AV1 profile0');
+        $this->assertNotNull($encode);
+        $this->assertSame(Constants::STATUS_DONE, $encode->getStatus());
+        $drivers = array_map(fn ($d) => $d->getName(), $encode->getSupportedDrivers());
+        $this->assertSame(['d3d12', 'radeonsi'], $drivers);
+
+        $missing = $encodeApi->getExtensionByName('AV1 profile2');
+        $this->assertNotNull($missing);
+        $this->assertSame(Constants::STATUS_NOT_STARTED, $missing->getStatus());
+        $this->assertSame([], $missing->getSupportedDrivers());
+        $this->assertSame(['nv50', 'r600'], $missing->getUnsupportedDrivers());
+    }
 }

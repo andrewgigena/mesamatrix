@@ -46,6 +46,8 @@ class HomeController extends BaseController
         [Constants::GLES_NAME, true],
         [Constants::GL_OR_ES_EXTRA_NAME, false],
         [Constants::RUSTICL_OPENCL_NAME, true],
+        [Constants::EGL_NAME, false],
+        [Constants::VAAPI_NAME, false],
     ];
 
     public function __construct(
@@ -132,6 +134,8 @@ class HomeController extends BaseController
             Constants::GLES_NAME => 'gles',
             Constants::GL_OR_ES_EXTRA_NAME => 'other',
             Constants::RUSTICL_OPENCL_NAME => 'rusticl',
+            Constants::EGL_NAME => 'egl',
+            Constants::VAAPI_NAME => 'vaapi',
         ];
 
         foreach ($mainApis as $apiName => $id) {
@@ -161,6 +165,7 @@ class HomeController extends BaseController
                 'vendorClass' => strtolower(trim($vendorName, '[] ')),
                 'pct' => (string) $row['pct_score'],
                 'count' => (int) $row['num_exts_done'],
+                'total' => (int) ($row['num_exts_total'] ?? $row['num_total_exts'] ?? 0),
                 'version' => (string) $row['api_version'],
                 'rank' => (int) $row['rank'],
             ];
@@ -182,10 +187,21 @@ class HomeController extends BaseController
         $data = [
             'name' => $apiName,
             'totalExtensions' => (int) $vm['leaderboard']['num_total_exts'],
+            'showVersion' => (bool) ($vm['leaderboard']['show_version'] ?? false),
             'drivers' => $drivers,
             'groups' => $groups,
             'desc' => 'Ranking is based on current extensions implemented per driver. There are a total of ' . $vm['leaderboard']['num_total_exts'] . ' extensions to implement.',
         ];
+
+        if ($id === 'egl') {
+            $data['name'] = 'EGL extensions';
+            $data['tabLabel'] = 'EGL';
+            $data['desc'] = 'EGL extensions supported by the available backends.';
+        } elseif ($id === 'vaapi') {
+            $data['name'] = 'VA-API codec support';
+            $data['tabLabel'] = 'VA-API';
+            $data['desc'] = 'VA-API codec profiles and entrypoints supported by Gallium drivers.';
+        }
 
         if ($id === 'rusticl') {
             $data['name'] = 'OpenCL (RustiCL)';
@@ -383,6 +399,8 @@ class HomeController extends BaseController
             $shortLabel = 'Optional 2.x';
         } elseif (stripos($rawTitle, 'Optional Core') !== false) {
             $shortLabel = 'Optional Core';
+        } elseif (preg_match('/^VA-API codec support \((decode|encode)\)$/i', $rawTitle, $m) === 1) {
+            $shortLabel = strtolower($m[1]) === 'decode' ? 'Video Decode' : 'Video Encode';
         }
         // Title keeps the original (with GLSL).
         $title = $rawTitle;
@@ -394,6 +412,8 @@ class HomeController extends BaseController
             $title = 'Optional 2.x';
         } elseif (stripos($rawTitle, 'Optional Core') !== false) {
             $title = 'Optional Core';
+        } elseif (preg_match('/^VA-API codec support \((decode|encode)\)$/i', $rawTitle, $m) === 1) {
+            $title = strtolower($m[1]) === 'decode' ? 'Video Decode' : 'Video Encode';
         } else {
             $title = preg_replace('/^Rusticl OpenCL\s+/i', 'OpenCL ', $title);
         }

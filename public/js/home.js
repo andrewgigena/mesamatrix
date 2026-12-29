@@ -21,6 +21,14 @@
 
   function renderAll() {
     const api = API_DATA[state.api];
+    const itemWord = apiItemWord(state.api, false);
+    const filterLabel = document.getElementById('extension-filter-label');
+    if (filterLabel) filterLabel.textContent = itemWord.charAt(0).toUpperCase() + itemWord.slice(1) + ':';
+    const searchEl = document.getElementById('extension-search');
+    if (searchEl) {
+      searchEl.placeholder = 'Filter ' + itemWord + ' name...';
+      searchEl.setAttribute('aria-label', 'Filter ' + itemWord + ' name');
+    }
     renderTabs();
     renderVersionBar(api);
     renderRanking(api);
@@ -185,15 +193,18 @@
       const d = findDriver(rankRow.dataset.driver);
       if (!d) return;
       const m = driverMeta(d);
-      const total = API_DATA[state.api].totalExtensions;
+      const total = d.total ?? API_DATA[state.api].totalExtensions;
       const detail = document.createElement('tr');
       detail.className = 'mm-rank-detail bg-subtle';
       let docLabel = 'Documentation';
       try { docLabel = new URL(m.doc).hostname; } catch (err) { /* keep fallback label */ }
+      const versionHtml = API_DATA[state.api].showVersion
+        ? `<span><span class="text-ink-muted">Version:</span> <span class="text-ink">${esc(d.version || '—')}</span></span>`
+        : '';
       detail.innerHTML = `<td colspan="100" class="px-3 py-3">
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-code-xs font-mono">
           <span><span class="text-ink-muted">Coverage:</span> <span class="text-done-ink font-medium">${esc(d.pct)}</span> <span class="text-ink-muted">(${d.count} / ${total})</span></span>
-          <span><span class="text-ink-muted">Version:</span> <span class="text-ink">${esc(d.version || '—')}</span></span>
+          ${versionHtml}
           ${m.hw ? `<span><span class="text-ink-muted">Hardware / scope:</span> <span class="text-ink">${esc(m.hw)}</span></span>` : ''}
           <span><span class="text-ink-muted">Documentation:</span> <a href="${esc(m.doc)}" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">${esc(docLabel)}</a></span>
         </div>

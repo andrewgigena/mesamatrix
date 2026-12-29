@@ -57,6 +57,10 @@ class Leaderboard
             if ($a->getName() === $b->getName()) {
                 $diff = (float) $b->getVersion() - (float) $a->getVersion();
                 return $diff <=> 0.0;
+            } elseif ($a->getName() === Constants::VAAPI_DECODE_NAME && $b->getName() === Constants::VAAPI_ENCODE_NAME) {
+                return -1;
+            } elseif ($a->getName() === Constants::VAAPI_ENCODE_NAME && $b->getName() === Constants::VAAPI_DECODE_NAME) {
+                return 1;
             } elseif (
                 $a->getName() === Constants::GL_NAME ||
                 $a->getName() === Constants::VK_NAME ||
@@ -97,6 +101,8 @@ class Leaderboard
             $numDoneExts = 0;
             /** @var array<string, int> */
             $numDoneExtsPerDriver = [];
+            /** @var array<string, int> */
+            $numUnsupportedExtsPerDriver = [];
             foreach ($xmlExts as $xmlExt) {
                 if ($xmlExt->mesa["status"] == Constants::STATUS_DONE) {
                     $numDoneExts += 1;
@@ -105,6 +111,9 @@ class Leaderboard
                 foreach (array_keys(ExtensionNode::getSupportedDrivers($xmlExt)) as $driverName) {
                     $numDoneExtsPerDriver[$driverName] = ($numDoneExtsPerDriver[$driverName] ?? 0) + 1;
                 }
+                foreach (array_keys(ExtensionNode::getUnsupportedDrivers($xmlExt)) as $driverName) {
+                    $numUnsupportedExtsPerDriver[$driverName] = ($numUnsupportedExtsPerDriver[$driverName] ?? 0) + 1;
+                }
             }
 
             $lbApiVersion->addDriver("mesa", $numDoneExts);
@@ -112,7 +121,12 @@ class Leaderboard
             foreach ($xmlApi->vendors->vendor as $vendor) {
                 foreach ($vendor->drivers->driver as $driver) {
                     $driverName = (string) $driver["name"];
-                    $lbApiVersion->addDriver($driverName, $numDoneExtsPerDriver[$driverName] ?? 0);
+                    $applicableExts = count($xmlExts) - ($numUnsupportedExtsPerDriver[$driverName] ?? 0);
+                    $lbApiVersion->addDriver(
+                        $driverName,
+                        $numDoneExtsPerDriver[$driverName] ?? 0,
+                        $applicableExts
+                    );
                 }
             }
         }
@@ -159,19 +173,21 @@ class Leaderboard
     public function getDriversSortedByExtsDone(string $api): array
     {
         $sortedDriversScores = array();
-        $numTotalExts = $this->getNumTotalExts();
         foreach ($this->apiVersions as &$apiVersion) {
             $apiVersionDrivers = $apiVersion->getDriverScores();
             foreach ($apiVersionDrivers as $driverName => $driverScore) {
                 if (!array_key_exists($driverName, $sortedDriversScores)) {
                     // Add new driver.
-                    $sortedDriversScores[$driverName] = new LbDriverScore(0, $numTotalExts, null);
+                    $sortedDriversScores[$driverName] = new LbDriverScore(0, 0, null);
                 }
 
-                // Add up the number of extensions done for this driver.
+                // Add up the number of extensions done/applicable for this driver.
                 $numExtsDone = $sortedDriversScores[$driverName]->getNumExtensionsDone() +
                     $driverScore->getNumExtensionsDone();
                 $sortedDriversScores[$driverName]->setNumExtensionsDone($numExtsDone);
+                $numExts = $sortedDriversScores[$driverName]->getNumExtensions() +
+                    $driverScore->getNumExtensions();
+                $sortedDriversScores[$driverName]->setNumExtensions($numExts);
             }
         }
 

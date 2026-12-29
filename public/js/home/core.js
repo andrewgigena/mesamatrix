@@ -26,8 +26,31 @@ function esc(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-  // Driver accent = its vendor's color (same map as the filter bar and vendor headers).
+  // VA-API rows are codecs; other APIs list extensions.
+  function apiItemWord(apiId, plural = true) {
+    const word = apiId === 'vaapi' ? 'codec' : 'extension';
+    return plural ? word + 's' : word;
+  }
+
+  function apiItemLabel(apiId) {
+    return apiId === 'vaapi' ? 'Codecs' : 'Extensions';
+  }
+
+  // EGL backends share the "Backends" vendor but keep distinct accents.
+  const DRIVER_COLOR_MAP = {
+    x11: '#93C5FD',
+    wayland: '#F0ABFC',
+    drm: '#86EFAC',
+    android: '#FDE68A',
+    device: '#C4B5FD',
+    surfaceless: '#FDBA74',
+    haiku: '#67E8F9'
+  };
+
+  // Driver accent: explicit driver color, otherwise its vendor color.
   function driverColor(d) {
+    const id = String((d && d.id) || '').toLowerCase();
+    if (DRIVER_COLOR_MAP[id]) return DRIVER_COLOR_MAP[id];
     const key = String((d && d.vendor) || '').toLowerCase().replace(/[\[\]]/g, '');
     return VENDOR_COLOR_MAP[key] || VENDOR_COLOR_MAP['default'];
   }
@@ -50,7 +73,7 @@ function esc(s) {
   }
 
   // Bottom-border/text accent per API tab — matches the SVG logo fill color.
-  const API_TAB_BORDER = { vulkan: '#EF4444', opengl: '#0EA5E9', gles: '#14B8A6', rusticl: '#F59E0B', other: '#6366F1' };
+  const API_TAB_BORDER = { vulkan: '#EF4444', opengl: '#0EA5E9', gles: '#14B8A6', rusticl: '#F59E0B', other: '#6366F1', egl: '#8B5CF6', vaapi: '#E11D48' };
   function apiBorderColor(apiId) { return API_TAB_BORDER[apiId] || 'var(--c-link)'; }
 
   const API_LOGOS = {
@@ -58,7 +81,9 @@ function esc(s) {
     opengl: '<svg viewBox="0 0 24 24" class="inline-block w-5 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="12" fill="#0EA5E9">GL</text></svg>',
     gles: '<svg viewBox="0 0 32 24" class="inline-block w-7 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="16" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="11" fill="#14B8A6">GLES</text></svg>',
     other: '<svg viewBox="0 0 30 24" class="inline-block w-7 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="15" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="12" fill="#6366F1">GL+</text></svg>',
-    rusticl: '<svg viewBox="0 0 24 24" class="inline-block w-5 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="13" fill="#F59E0B">CL</text></svg>'
+    rusticl: '<svg viewBox="0 0 24 24" class="inline-block w-5 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="13" fill="#F59E0B">CL</text></svg>',
+    egl: '<svg viewBox="0 0 24 24" class="inline-block w-5 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="13" fill="#8B5CF6">E</text></svg>',
+    vaapi: '<svg viewBox="0 0 24 24" class="inline-block w-5 h-5 align-text-bottom shrink-0" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="monospace" font-weight="700" font-size="12" fill="#E11D48">VA</text></svg>'
   };
 
   // Mobile breakpoint drives the API dropdown and column sizing.
@@ -105,6 +130,13 @@ function esc(s) {
     etnaviv:   { hw: 'Vivante GC-series GPUs (OpenGL/OpenGL ES).', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/tree/main/src/gallium/drivers/etnaviv' },
     pvr:       { hw: 'Imagination PowerVR Rogue GPUs (Vulkan).', doc: 'https://docs.mesa3d.org/drivers/powervr.html' },
     kk:        { hw: 'Apple Silicon GPUs via Metal (Vulkan, KosmicKrisp, macOS).', doc: 'https://docs.mesa3d.org/drivers/kosmickrisp.html' },
+    x11:       { hw: 'EGL support for X11 desktops, including window and pixmap rendering.', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/egl/drivers/dri2/platform_x11.c' },
+    wayland:   { hw: 'EGL support for Wayland desktops, including direct buffer sharing and window rendering.', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/egl/drivers/dri2/platform_wayland.c' },
+    drm:       { hw: 'EGL support for Linux GPU devices through DRM/GBM, used by compositors and headless rendering.', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/egl/drivers/dri2/platform_drm.c' },
+    android:   { hw: 'EGL support for Android windows, native buffers and sync fences.', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/egl/drivers/dri2/platform_android.c' },
+    device:    { hw: 'EGL support for a specific GPU device without a window system (headless rendering).', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/egl/drivers/dri2/platform_device.c' },
+    surfaceless: { hw: 'EGL support for headless rendering without a display or window system.', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/egl/drivers/dri2/platform_surfaceless.c' },
+    haiku:     { hw: 'EGL support for Haiku OS windows and software rendering.', doc: 'https://gitlab.freedesktop.org/mesa/mesa/-/tree/main/src/egl/drivers/haiku' },
   };
 
   function driverMeta(d) {
@@ -115,6 +147,7 @@ function esc(s) {
     if (cls === 'isDone') return 'Done';
     if (cls === 'isInProgress') return 'In progress';
     if (cls === 'isNotStarted') return 'Not started';
+    if (cls === 'isNotApplicable') return 'Not applicable';
     return '';
   }
 

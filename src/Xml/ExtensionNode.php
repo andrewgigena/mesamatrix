@@ -53,6 +53,21 @@ final class ExtensionNode
     }
 
     /**
+     * Get the drivers for which the extension is not applicable.
+     *
+     * @return array<string, SimpleXMLElement>
+     */
+    public static function getUnsupportedDrivers(SimpleXMLElement $xmlExt): array
+    {
+        $drivers = [];
+        foreach ($xmlExt->xpath('./unsupported-drivers/driver') ?: [] as $xmlDriver) {
+            $drivers[(string) $xmlDriver['name']] ??= $xmlDriver;
+        }
+
+        return $drivers;
+    }
+
+    /**
      * Get the sub-extensions of the extension, in document order.
      *
      * @return SimpleXMLElement[]

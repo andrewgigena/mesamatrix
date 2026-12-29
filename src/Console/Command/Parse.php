@@ -73,6 +73,15 @@ class Parse extends Command
             Constants::RUSTICL_OPENCL_CL2_OPTIONAL_NAME,
             Constants::RUSTICL_OPENCL_OPTIONAL_NAME,
         ],
+
+        // EGL.
+        Constants::EGL_NAME => [ Constants::EGL_NAME ],
+
+        // VA-API.
+        Constants::VAAPI_NAME => [
+            Constants::VAAPI_DECODE_NAME,
+            Constants::VAAPI_ENCODE_NAME,
+        ],
     ];
 
     protected OutputInterface $output;
@@ -563,6 +572,16 @@ class Parse extends Command
             case Constants::RUSTICL_OPENCL_EXTRA_NAME:
                 $vendors = Constants::RUSTICL_OPENCL_ALL_DRIVERS_VENDORS;
                 break;
+
+            case Constants::EGL_NAME:
+                $vendors = Constants::EGL_ALL_DRIVERS_VENDORS;
+                break;
+
+            case Constants::VAAPI_NAME:
+            case Constants::VAAPI_DECODE_NAME:
+            case Constants::VAAPI_ENCODE_NAME:
+                $vendors = Constants::VAAPI_ALL_DRIVERS_VENDORS;
+                break;
         }
 
         if ($vendors !== null) {
@@ -694,6 +713,15 @@ class Parse extends Command
                 $modified->addChild("commit", $commit->getHash());
                 $modified->addChild("date", (string) ($commit->getCommitterDate()->getTimestamp()));
                 $modified->addChild("author", $commit->getAuthor());
+            }
+        }
+
+        $unsupportedDrivers = $ext->getUnsupportedDrivers();
+        if (!empty($unsupportedDrivers)) {
+            $xmlUnsupportedDrivers = $xmlExt->addChild("unsupported-drivers");
+            foreach ($unsupportedDrivers as $driverName) {
+                $xmlDriver = $xmlUnsupportedDrivers->addChild("driver");
+                $xmlDriver->addAttribute("name", $driverName);
             }
         }
 

@@ -35,6 +35,9 @@ class Extension
     /** @var SupportedDriver[] */
     private array $supportedDrivers;
 
+    /** @var string[] */
+    private array $unsupportedDrivers;
+
     private ?Commit $modifiedAt;
 
     /** @var Extension[] */
@@ -66,6 +69,7 @@ class Extension
         $this->setModifiedAt(null);
 
         $this->supportedDrivers = array();
+        $this->unsupportedDrivers = array();
         foreach ($supportedDrivers as $driverNameAndHint) {
             $driver = self::splitDriverNameAndHint($driverNameAndHint, $apiDrivers);
             if ($driver === null) {
@@ -177,6 +181,29 @@ class Extension
         return null;
     }
 
+    public function addUnsupportedDriver(string $driverName): void
+    {
+        if (!in_array($driverName, $this->unsupportedDrivers, true)) {
+            $this->unsupportedDrivers[] = $driverName;
+        }
+    }
+
+    /**
+     * Drivers for which this extension/codec is not applicable (hardware does
+     * not support it).
+     *
+     * @return string[]
+     */
+    public function getUnsupportedDrivers(): array
+    {
+        return $this->unsupportedDrivers;
+    }
+
+    public function isUnsupportedDriver(string $driverName): bool
+    {
+        return in_array($driverName, $this->unsupportedDrivers, true);
+    }
+
     // modified at
     public function setModifiedAt(?Commit $commit): void
     {
@@ -246,6 +273,10 @@ class Extension
 
     public function loadXml(\SimpleXMLElement $xmlExt): void
     {
+        foreach ($xmlExt->xpath('./unsupported-drivers/driver') ?: [] as $xmlUnsupportedDriver) {
+            $this->addUnsupportedDriver((string) $xmlUnsupportedDriver['name']);
+        }
+
         $xmlSubExts = $xmlExt->xpath('./subextensions/subextension');
 
         // Add new sub-extensions.
@@ -255,6 +286,9 @@ class Extension
             $subExtHint = (string) $xmlSubExt->mesa['hint'];
 
             $newSubExtension = new Extension($subExtName, $subExtStatus, $subExtHint, $this->hints, array());
+            foreach ($xmlSubExt->xpath('./unsupported-drivers/driver') ?: [] as $xmlUnsupportedDriver) {
+                $newSubExtension->addUnsupportedDriver((string) $xmlUnsupportedDriver['name']);
+            }
             $xmlSupportedDrivers = $xmlSubExt->xpath("./supported-drivers/driver");
             foreach ($xmlSupportedDrivers as $xmlSupportedDriver) {
                 // Create new supported driver.

@@ -113,6 +113,14 @@ class ApiVersion
             case Constants::RUSTICL_OPENCL_CL2_OPTIONAL_NAME:
             case Constants::RUSTICL_OPENCL_EXTRA_NAME:
                 return Constants::RUSTICL_OPENCL_ALL_DRIVERS;
+
+            case Constants::EGL_NAME:
+                return Constants::EGL_ALL_DRIVERS;
+
+            case Constants::VAAPI_NAME:
+            case Constants::VAAPI_DECODE_NAME:
+            case Constants::VAAPI_ENCODE_NAME:
+                return Constants::VAAPI_ALL_DRIVERS;
         }
 
         return null;
