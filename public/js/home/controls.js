@@ -63,7 +63,11 @@
 
   function renderVersionBar(api) {
     const bar = document.getElementById('version-filter-bar');
+    const row = document.getElementById('version-filter-row');
     bar.innerHTML = '';
+    const hide = api.groups.length <= 1;
+    if (row) row.classList.toggle('hidden', hide);
+    if (hide) return;
     const options = [{ id: 'all', label: 'All versions' }].concat(
       api.groups.map(g => ({ id: g.id, label: g.shortLabel || g.title }))
     );
